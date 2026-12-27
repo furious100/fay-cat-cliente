@@ -1,0 +1,188 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="favicon.png">
+<title>Fay | Painel</title><link rel="stylesheet" href="base.css">
+<style>
+body{background:var(--preto);color:#fff;padding-bottom:90px}main{max-width:1000px}
+.box{background:#fff;color:var(--preto);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{color:var(--cobre2)}.box h2{color:var(--preto);margin:0 0 12px;font-size:20px}
+.cols{display:grid;gap:14px;align-items:start}@media(min-width:800px){.cols{grid-template-columns:1fr 300px}aside{position:sticky;top:12px}}
+label{display:grid;gap:4px;font-weight:700;margin-bottom:10px}input,textarea,select{width:100%;font-weight:400}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.slot{aspect-ratio:3/4;border:2px dashed var(--cobre);border-radius:12px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;margin:0;background:#fbf4ef}
+.slot input{position:absolute;inset:0;opacity:0;cursor:pointer}.slot img,.slot video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;pointer-events:none}
+.tres{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.chips label{margin:0}.chips input{position:absolute;opacity:0}.chips span{display:block;border:1px solid var(--prata);border-radius:30px;padding:10px 16px;cursor:pointer}
+.chips input:checked+span{background:var(--cobre);border-color:var(--cobre);color:#fff}.chips input:focus-visible+span{outline:3px solid var(--preto)}
+.barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--cobre);padding:10px;display:flex;gap:8px;justify-content:center;z-index:2}.barra .cta{flex:1;max-width:400px;margin:0}
+#msg{position:sticky;top:0;z-index:3;background:var(--cobre);padding:10px;border-radius:8px}#msg:empty{display:none}
+.linha{display:flex;gap:10px;align-items:center;padding:8px;margin-bottom:8px}.linha img{width:56px;height:56px;object-fit:contain}.linha span{flex:1}
+#login{max-width:360px;margin:40px auto;display:grid;gap:10px}
+</style></head><body>
+<main><h2>Painel Fay Fechaduras</h2><p id="msg" role="status"></p>
+<form id="login" class="box"><input name="email" type="email" placeholder="E-mail" required><input name="senha" type="password" placeholder="Senha" required><button class="cta">Entrar</button></form>
+<div id="painel" hidden>
+<form id="f"><div class="cols"><div>
+<section class="box"><h2 id="titulo">Nova fechadura</h2>
+<div class="slots">
+<label class="slot"><span>＋<br>Foto 1</span><input data-k="foto1" type="file" accept="image/*"></label>
+<label class="slot"><span>＋<br>Foto 2</span><input data-k="foto2" type="file" accept="image/*"></label>
+<label class="slot"><span>＋<br>Foto 3</span><input data-k="foto3" type="file" accept="image/*"></label>
+<label class="slot"><span>＋<br>Foto 4</span><input data-k="foto4" type="file" accept="image/*"></label>
+<label class="slot"><span>＋<br>Foto 5</span><input data-k="foto5" type="file" accept="image/*"></label>
+<label class="slot"><span>＋<br>Foto 6</span><input data-k="foto6" type="file" accept="image/*"></label>
+<label class="slot"><span>＋<br>Vídeo 1</span><input data-k="video" type="file" accept="video/*"></label>
+<label class="slot"><span>＋<br>Vídeo 2</span><input data-k="video2" type="file" accept="video/*"></label>
+</div><p>Fotos e vídeo são comprimidos automaticamente. O vídeo fica com até 8 segundos e sem som.</p></section>
+<section class="box"><h2>Sobre o produto</h2><label>Nome<input name="nome" required></label><label>Marca<input name="marca"></label><label>Portas compatíveis (espessura)<input name="porta" placeholder="ex.: 2,5 a ... cm"></label><label>Descrição completa<textarea name="descricao" rows="3"></textarea></label></section>
+<section class="box"><h2>Preço</h2><div class="tres">
+<label>No Pix (R$)<input name="preco_pix" type="number" inputmode="decimal" step="0.01" min="0" required></label>
+<label>Parcelas<input name="parcelas" type="number" min="1" value="10" required></label>
+<label>Cada parcela (R$)<input name="valor_parcela" type="number" inputmode="decimal" step="0.01" min="0"></label></div><label>Garantia<input name="garantia" value="1 ano"></label></section>
+<section class="box"><h2>Tags</h2><div id="tags" class="chips"></div>
+<label>Posição no Top 3<select name="destaque"><option value="">Fora do Top 3</option><option value="1">1º lugar</option><option value="2">2º lugar</option><option value="3">3º lugar</option></select></label>
+<label>Aparece para o cliente?<select name="ativo"><option value="1">Sim, visível</option><option value="">Não, oculta</option></select></label></section>
+</div><aside class="box"><h2>Prévia</h2><img id="pimg" class="midia" alt="" hidden><h3 id="pnome"></h3><div class="pix" id="ppix"></div><p id="ppar"></p></aside></div>
+<div class="barra"><button type="button" id="novo">Nova</button><button class="cta" id="salvar">Salvar fechadura</button></div></form>
+<h2>Cadastradas</h2><input type="search" id="busca" placeholder="Buscar pelo nome"><div id="lista"></div></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id), f = $("f"), msg = t => $("msg").textContent = t;
+const slots = [...document.querySelectorAll("[data-k]")], vazios = slots.map(i => i.previousElementSibling.innerHTML);
+let editando = null, novos = {}, atual = {}, vez = {}, ocupados = 0, itens = [];
+$("tags").innerHTML = TAGS.map(t => `<label><input type="checkbox" name="tags" value="${t}"><span>${t}</span></label>`).join("");
+const mb = b => (b / 1048576).toFixed(1).replace(".", ",") + " MB";
+const blob = (c, tipo) => new Promise(r => c.toBlob(r, tipo, .86));
+
+async function foto(a) {
+  const url = URL.createObjectURL(a), img = new Image(); img.src = url; await img.decode();
+  const e = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  c.width = img.width * e; c.height = img.height * e;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  const w = await blob(c, "image/webp");
+  return w.type === "image/webp" ? w : blob(c, "image/jpeg");
+}
+
+async function video(a) {
+  const v = document.createElement("video"); v.muted = true; v.playsInline = true;
+  v.style.cssText = "position:fixed;width:2px;opacity:.01"; document.body.append(v);
+  if (a.type === "video/mp4" && a.size <= 2.5 * 1048576) { v.remove(); return a; }
+  const url = URL.createObjectURL(a);
+  try {
+    await new Promise((ok, erro) => { v.onloadeddata = ok; v.onerror = erro; v.src = url; v.load(); });
+    const e = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * e / 2) * 2; c.height = Math.round(v.videoHeight * e / 2) * 2;
+    if (!c.width) throw 0;
+    const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
+    const tipo = ["video/mp4", "video/webm"].find(t => MediaRecorder.isTypeSupported(t));
+    const g = new MediaRecorder(c.captureStream(30), {mimeType: tipo, videoBitsPerSecond: 2000000}), partes = [];
+    g.ondataavailable = ev => partes.push(ev.data);
+    const fim = new Promise(r => g.onstop = r);
+    await v.play(); x.drawImage(v, 0, 0, c.width, c.height); g.start();
+    await new Promise(r => { const t = setInterval(() => {
+      x.drawImage(v, 0, 0, c.width, c.height);
+      if (v.ended || v.currentTime >= 8) { clearInterval(t); r(); }
+    }, 1000 / 30); });
+    g.stop(); await fim; v.pause();
+    const out = new Blob(partes, {type: tipo});
+    if (!out.size) throw 0;
+    return a.type === "video/mp4" && a.size < out.size && v.duration <= 8 ? a : out;
+  } finally { v.remove(); URL.revokeObjectURL(url); }
+}
+
+function mostrar(i, url) {
+  const k = slots[i].dataset.k, s = slots[i].previousElementSibling;
+  s.innerHTML = !url ? vazios[i] : k.startsWith("video") ? `<video src="${esc(url)}" autoplay muted loop playsinline></video>` : `<img src="${esc(url)}" alt="">`;
+  if (k === "foto1") { $("pimg").hidden = !url; if (url) $("pimg").src = url; }
+}
+
+slots.forEach((input, i) => input.onchange = async () => {
+  const k = input.dataset.k, a = input.files[0]; if (!a) return;
+  const n = vez[k] = (vez[k] || 0) + 1;
+  ocupados++; $("salvar").disabled = true;
+  msg(k.startsWith("video") ? "Comprimindo o vídeo. Mantenha esta tela aberta." : "Comprimindo a foto...");
+  try {
+    const out = await (k.startsWith("video") ? video(a) : foto(a));
+    if (vez[k] === n) { novos[k] = out; mostrar(i, URL.createObjectURL(out)); msg(`Pronto: de ${mb(a.size)} para ${mb(out.size)}.`); }
+  } catch (x) { msg("Não consegui ler esse arquivo. Tente outro formato (MP4 ou JPG)."); }
+  input.value = ""; $("salvar").disabled = --ocupados > 0;
+});
+
+function previa() {
+  $("pnome").textContent = f.elements.nome.value || "Nome da fechadura";
+  $("ppix").textContent = brl(f.elements.preco_pix.value) + " no Pix";
+  const vp = f.elements.valor_parcela.value;
+  $("ppar").textContent = vp ? `ou ${f.elements.parcelas.value}x de ${brl(vp)}` : "";
+}
+f.oninput = previa;
+
+function preencher(p) {
+  f.reset(); novos = {}; atual = p || {}; editando = p ? p.id : null;
+  slots.forEach((s, i) => { vez[s.dataset.k] = (vez[s.dataset.k] || 0) + 1; mostrar(i, atual[s.dataset.k]); });
+  if (p) {
+    ["marca","porta","nome","descricao","preco_pix","parcelas","valor_parcela","destaque"].forEach(k => f.elements[k].value = p[k] ?? "");
+    f.elements.garantia.value = p.garantia || "1 ano";
+    f.elements.ativo.value = p.ativo ? "1" : "";
+    f.querySelectorAll("[name=tags]").forEach(c => c.checked = p.tags.includes(c.value));
+  }
+  $("titulo").textContent = p ? "Editando: " + p.nome : "Nova fechadura";
+  previa(); scrollTo(0, 0);
+}
+$("novo").onclick = () => { preencher(); msg(""); };
+preencher();
+
+function desenhar() {
+  const t = $("busca").value.toLowerCase();
+  $("lista").replaceChildren(...itens.filter(p => p.nome.toLowerCase().includes(t)).map(p => {
+    const d = document.createElement("div"); d.className = "box linha";
+    d.innerHTML = (p.foto1 ? `<img src="${esc(p.foto1)}" alt="">` : "") + `<span><b>${p.destaque ? "★ " : ""}${esc(p.nome)}</b><br>${brl(p.preco_pix)}${p.ativo ? "" : " (oculta)"}</span><button>Editar</button><button>Apagar</button>`;
+    const [ed, del] = d.querySelectorAll("button");
+    ed.onclick = () => preencher(p);
+    del.onclick = async () => {
+      if (!confirm("Apagar " + p.nome + "?")) return;
+      const {error} = await db.from("produtos").delete().eq("id", p.id);
+      msg(error ? error.message : "Fechadura apagada."); if (editando === p.id) preencher(); listar();
+    };
+    return d;
+  }));
+}
+$("busca").oninput = desenhar;
+async function listar() {
+  const {data, error} = await db.from("produtos").select("*").order("criado_em", {ascending: false});
+  if (error) return msg(error.message);
+  itens = data; desenhar();
+}
+
+async function abrir() { $("login").hidden = true; $("painel").hidden = false; await listar(); }
+$("login").onsubmit = async e => {
+  e.preventDefault(); if (!db) return;
+  const {error} = await db.auth.signInWithPassword({email: e.target.email.value, password: e.target.senha.value});
+  if (error) return msg("E-mail ou senha incorretos.");
+  msg(""); abrir();
+};
+db && db.auth.getSession().then(r => r.data.session && abrir());
+
+f.onsubmit = async e => {
+  e.preventDefault(); if (ocupados) return;
+  $("salvar").disabled = true; msg("Salvando...");
+  try {
+    const v = new FormData(f);
+    const p = {garantia: v.get("garantia").trim() || "1 ano", marca: v.get("marca"), porta: v.get("porta"), nome: v.get("nome"), descricao: v.get("descricao"), preco_pix: +v.get("preco_pix"), parcelas: +v.get("parcelas"),
+      valor_parcela: +v.get("valor_parcela") || null, destaque: +v.get("destaque") || null, tags: v.getAll("tags"), ativo: !!v.get("ativo")};
+    for (const [k, a] of Object.entries(novos)) {
+      const nome = crypto.randomUUID() + "." + a.type.split("/")[1].split(";")[0];
+      const {error} = await db.storage.from("midia").upload(nome, a, {contentType: a.type, cacheControl: "31536000"});
+      if (error) throw error;
+      p[k] = db.storage.from("midia").getPublicUrl(nome).data.publicUrl;
+    }
+    const q = db.from("produtos");
+    const {error} = await (editando ? q.update(p).eq("id", editando) : q.insert(p)).select().single();
+    if (error) throw error;
+    preencher(); msg("Fechadura salva."); listar();
+  } catch (x) {
+    msg(x.code === "23505" ? "Essa posição do Top 3 já está ocupada. Libere a outra primeiro." : "Não salvou: " + x.message);
+  }
+  $("salvar").disabled = false;
+};
+</script></body></html>

@@ -1,4 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="favicon.png">
 <title>Fay Fechaduras | Catálogo</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
@@ -96,13 +97,16 @@ $("ficha").onclose = () => $("ficha").innerHTML = "";
 
 function filtrar() {
   const termos = norm($("busca").value).split(" "), o = +$("ordem").value;
+  const filtrando = $("busca").value.trim() !== "" || sel.size > 0;
+  $("topo").hidden = filtrando || !itens.some(p => p.destaque);
   const r = itens.filter(p => {
+    if (!filtrando && p.destaque) return false;
     const txt = norm([p.nome, p.marca || "", p.descricao || "", ...(p.tags||[])].join(" "));
     return termos.every(t => txt.includes(t)) && [...sel].every(t => (p.tags||[]).includes(t));
   });
   if (o) r.sort((a,b) => (a.preco_pix - b.preco_pix) * o);
   $("lista").replaceChildren(...r.map(p => card(p)));
-  $("total").textContent = r.length ? r.length + " modelo(s)" : "Nenhuma fechadura encontrada.";
+  $("total").textContent = r.length ? r.length + " modelo(s)" : filtrando ? "Nenhuma fechadura encontrada." : "";
 }
 TAGS.forEach(t => {
   const b = document.createElement("button"); b.textContent = t;
@@ -128,7 +132,6 @@ if (CONFIG.WHATSAPP) document.body.insertAdjacentHTML("beforeend", `<a class="za
     itens = data || [];
   }
   const top = itens.filter(p => p.destaque).sort((a,b) => a.destaque - b.destaque);
-  $("topo").hidden = !top.length;
   $("top").replaceChildren(...top.map(p => card(p, true)));
   filtrar();
 })();
