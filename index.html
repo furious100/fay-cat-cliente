@@ -1,0 +1,135 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fay Fechaduras | Catálogo</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="base.css">
+<style>
+body{padding-bottom:110px}
+.selos{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:var(--preto);color:#fff;padding:10px;text-align:center}.selos b{color:#ffd21f}
+.grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.card{cursor:pointer}
+.capa{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:var(--preto)}
+.mini{font-size:13px;color:#666}
+dialog{width:min(1000px,96%);max-height:94vh;border:0;border-radius:14px;padding:0}dialog::backdrop{background:#000b}
+.fechar{position:sticky;top:0;z-index:2;width:100%;background:var(--cobre);border:0;border-radius:0;color:#fff;font-weight:700}
+.corpo{display:grid;gap:8px;padding:10px}@media(min-width:720px){.corpo{grid-template-columns:1fr 1fr}}
+.corpo>div{min-width:0}.tela{aspect-ratio:4/5;max-height:68vh;width:100%;overflow:hidden;border-radius:10px}.tela img,.tela video{width:100%;height:100%;display:block;object-fit:cover}
+.tira{display:flex;gap:8px;overflow-x:auto;padding-top:8px}.tira button{flex:0 0 76px;height:64px;padding:0;overflow:hidden}.tira img{width:100%;height:100%;object-fit:cover}
+.instalada{font-weight:700;color:#00703a}
+.garantia{background:var(--preto);color:#ffd21f;font-weight:700;border-radius:6px;padding:8px 10px;text-align:center}
+.marca{background:var(--preto);color:#fff;text-align:center;font-weight:700;padding:7px;text-transform:uppercase}.marca.intelbras{background:#00853e}.marca.kuanttum{background:var(--cobre)}
+.chips .estrela{background:#ffd21f;border-color:#e0b400;color:var(--preto);font-weight:700}.chips .estrela.on{background:var(--preto);color:#ffd21f}
+.zap{position:fixed;right:14px;bottom:100px;z-index:5;width:58px;height:58px;border-radius:50%;background:#25d366;color:#fff;display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 4px 12px #0006}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--preto);color:#fff;border-top:3px solid var(--cobre);text-align:center;font-size:13px;padding:8px}
+footer a{color:var(--cobre2);margin:0 6px;display:inline-block;padding:3px}
+</style></head><body>
+<header><img src="logo.webp" alt="Fay Fechaduras"></header>
+<div class="selos"><span><b>+ de 500</b> instalações em toda Salvador</span><span><b>★★★★★ 5.0</b> de avaliação no Google</span></div>
+<main>
+<p id="aviso"></p>
+<section id="topo"><h2>★ Recordes de vendas</h2><div class="grid top" id="top"></div></section>
+<h2>Todas as fechaduras</h2>
+<input type="search" id="busca" placeholder="Buscar: facial, biometria, marca...">
+<div class="chips" id="chips"></div>
+<select id="ordem" aria-label="Ordenar"><option value="">Mais recentes</option><option value="1">Menor preço</option><option value="-1">Maior preço</option></select>
+<p id="total"></p><div class="grid" id="lista"></div>
+</main>
+<dialog id="ficha"></dialog>
+<footer id="rodape"></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id), sel = new Set(), VELOCIDADE = .7;
+const ESTRELAS = ["Facial","Olho mágico digital"];
+const faixa = m => { if (!m) return ""; const n = m.toLowerCase(); return `<div class="marca ${n.includes("intelbras") ? "intelbras" : n.includes("kuan") ? "kuanttum" : ""}">${esc(m)}</div>`; };
+const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+let itens = [];
+const olho = new IntersectionObserver(es => es.forEach(e => {
+  const v = e.target;
+  if (e.isIntersecting) { v.playbackRate = VELOCIDADE; v.play().catch(()=>{}); } else v.pause();
+}), {threshold:.3});
+
+const video = (url, classe) => `<video class="${classe}" src="${esc(url)}" muted loop playsinline preload="metadata"></video>`;
+const foto = (url, classe) => `<img class="${classe}" src="${esc(url)}" alt="Foto da fechadura" loading="lazy">`;
+const preco = p => `<div><span class="pix">${brl(p.preco_pix)}</span> no Pix</div>` +
+  (CONFIG.MOSTRAR_PARCELADO && p.valor_parcela ? `<div>ou ${esc(p.parcelas)}x de <b>${brl(p.valor_parcela)}</b></div>` : "") +
+  `<div class="instalada">O pacote inclui fechadura, instalação profissional e configuração.</div>`;
+const selo = p => `<div class="garantia">🛡 Fechadura + Instalação + Garantia (${esc(p.garantia || "1 ano")})</div>`;
+const ligar = raiz => raiz.querySelectorAll("video").forEach(v => { v.muted = true; v.defaultPlaybackRate = VELOCIDADE; olho.observe(v); });
+
+function card(p, top) {
+  const vid = CONFIG.MOSTRAR_VIDEO && (p.video || p.video2), img = p.foto1 || p.foto2;
+  const d = document.createElement("article"); d.className = "card";
+  d.innerHTML = (top ? `<div class="selo">★ ${p.destaque}º mais vendida</div>` : "") + faixa(p.marca) +
+    (vid ? video(vid, "capa") : img ? foto(img, "capa") : '<div class="capa"></div>') +
+    `<div class="info"><h3>${esc(p.nome)}</h3>${preco(p)}
+    ${p.porta ? `<div class="mini">Portas: ${esc(p.porta)}</div>` : ""}<button class="cta">Ver mais</button></div>`;
+  d.onclick = () => abrir(p); ligar(d); return d;
+}
+
+function abrir(p) {
+  const midias = [
+    ...(CONFIG.MOSTRAR_VIDEO ? [p.video, p.video2] : []).filter(Boolean).map(u => ({u, v:true})),
+    ...[1,2,3,4,5,6].map(n => p["foto"+n]).filter(Boolean).map(u => ({u}))];
+  const f = $("ficha");
+  f.innerHTML = `<button class="fechar">✕ Fechar</button>${faixa(p.marca)}<div class="corpo">
+    <div><div class="tela"></div><div class="tira"></div></div>
+    <div class="info"><h2>${esc(p.nome)}</h2>${p.marca ? `<div>Marca: <b>${esc(p.marca)}</b></div>` : ""}${preco(p)}${selo(p)}
+    <div class="chips">${(p.tags||[]).map(t => `<button class="${ESTRELAS.includes(t) ? "estrela" : "on"}">${ESTRELAS.includes(t) ? "★ " : ""}${esc(t)}</button>`).join("")}</div>
+    ${p.porta ? `<div>Portas: ${esc(p.porta)}</div>` : ""}
+    ${p.descricao ? `<h3>Descrição</h3><p style="white-space:pre-line">${esc(p.descricao)}</p>` : ""}
+    ${CONFIG.MOSTRAR_WHATSAPP && CONFIG.WHATSAPP ? `<a class="cta" target="_blank" href="https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(`Fay, escolhi essa, a ${p.nome}, e quero a instalação com garantia`)}">Pedir pelo WhatsApp</a>` : ""}</div></div>`;
+  const tela = f.querySelector(".tela");
+  const mostrar = m => { tela.innerHTML = m.v ? video(m.u, "") : foto(m.u, ""); ligar(tela); };
+  midias.forEach((m, i) => {
+    const b = document.createElement("button");
+    if (m.v) b.className = "on";
+    b.innerHTML = m.v ? "▶ Vídeo" : foto(m.u, "");
+    b.setAttribute("aria-label", "Ver item " + (i+1));
+    b.onclick = () => mostrar(m); f.querySelector(".tira").append(b);
+  });
+  f.querySelector(".fechar").onclick = () => f.close();
+  f.showModal(); f.scrollTop = 0;
+  if (midias[0]) mostrar(midias[0]);
+}
+$("ficha").onclick = e => { if (e.target === $("ficha")) $("ficha").close(); };
+$("ficha").onclose = () => $("ficha").innerHTML = "";
+
+function filtrar() {
+  const termos = norm($("busca").value).split(" "), o = +$("ordem").value;
+  const r = itens.filter(p => {
+    const txt = norm([p.nome, p.marca || "", p.descricao || "", ...(p.tags||[])].join(" "));
+    return termos.every(t => txt.includes(t)) && [...sel].every(t => (p.tags||[]).includes(t));
+  });
+  if (o) r.sort((a,b) => (a.preco_pix - b.preco_pix) * o);
+  $("lista").replaceChildren(...r.map(p => card(p)));
+  $("total").textContent = r.length ? r.length + " modelo(s)" : "Nenhuma fechadura encontrada.";
+}
+TAGS.forEach(t => {
+  const b = document.createElement("button"); b.textContent = t;
+  if (ESTRELAS.includes(t)) { b.textContent = "★ " + t; b.className = "estrela"; }
+  b.onclick = () => { sel.has(t) ? sel.delete(t) : sel.add(t); b.classList.toggle("on"); filtrar(); };
+  $("chips").append(b);
+});
+$("busca").oninput = $("ordem").onchange = filtrar;
+
+const fone = CONFIG.WHATSAPP.replace(/^55(\d{2})(\d{5})(\d{4})$/, "($1) $2-$3");
+$("rodape").innerHTML =
+  (CONFIG.WHATSAPP ? `<a href="https://wa.me/${CONFIG.WHATSAPP}" target="_blank">${esc(fone)}</a>` : "") +
+  (CONFIG.INSTAGRAM ? `<a href="https://instagram.com/${esc(CONFIG.INSTAGRAM)}" target="_blank"><i class="fa-brands fa-instagram"></i> @${esc(CONFIG.INSTAGRAM)}</a>` : "") +
+  (CONFIG.EMAIL ? `<a href="mailto:${esc(CONFIG.EMAIL)}">${esc(CONFIG.EMAIL)}</a>` : "") +
+  `<div>Fay Fechaduras · CNPJ ${esc(CONFIG.CNPJ)}</div>`;
+
+if (CONFIG.WHATSAPP) document.body.insertAdjacentHTML("beforeend", `<a class="zap" target="_blank" aria-label="Falar no WhatsApp" href="https://wa.me/${CONFIG.WHATSAPP}"><i class="fa-brands fa-whatsapp"></i></a>`);
+
+(async () => {
+  if (db) {
+    const {data, error} = await db.from("produtos").select("*").eq("ativo", true).order("criado_em", {ascending:false});
+    if (error) $("aviso").textContent = "Não foi possível carregar o catálogo. Atualize a página.";
+    itens = data || [];
+  }
+  const top = itens.filter(p => p.destaque).sort((a,b) => a.destaque - b.destaque);
+  $("topo").hidden = !top.length;
+  $("top").replaceChildren(...top.map(p => card(p, true)));
+  filtrar();
+})();
+</script></body></html>
